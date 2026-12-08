@@ -458,190 +458,283 @@ function generateStadiumSVG(stadiumId){
   const isActive=getStadiumProgress().currentStadium===stadiumId;
   const isCompleted=data.stadiums[stadiumId].completed;
   const isLocked=!isActive&&!isCompleted;
-  const viewing=stadiumId;
 
   let blocksInStadium=0;
   if(isCompleted){blocksInStadium=BLOCKS_PER_STADIUM;}
   else if(isActive){blocksInStadium=Math.max(0,getStadiumProgress().currentBlocks);}
 
   const c=sConfig.colors;
-  const primaryFill=isLocked?'#2A2A2A':c.primary;
-  const secondaryFill=isLocked?'#333':c.secondary;
-  const blockFillA=isLocked?'#2A2A2A':c.primary;
-  const blockFillB=isLocked?'#333':c.accent||c.secondary;
-  const emptyBlock=isLocked?'#1A1A1A':'#1A1A1A';
-  const pitchGreen=isLocked?'#1A2A1A':'#2E5B2E';
-  const pitchLine=isLocked?'#2A3A2A':'rgba(255,255,255,.25)';
-  const floodOn=isCompleted;
-
-  // Phase: construction (0-35) or stands (35-105)
-  const constructionBlocks=Math.min(blocksInStadium,BLOCKS_PER_POUND); // 0-35
-  const standBlocks=Math.max(0,blocksInStadium-BLOCKS_PER_POUND); // 0-70
+  const constructionBlocks=Math.min(blocksInStadium,BLOCKS_PER_POUND);
+  const standBlocks=Math.max(0,blocksInStadium-BLOCKS_PER_POUND);
   const inConstruction=blocksInStadium<BLOCKS_PER_POUND;
+  const floodOn=isCompleted;
+  const uid=stadiumId;
 
   let svg=`<svg class="stadium-svg" viewBox="0 0 320 270" xmlns="http://www.w3.org/2000/svg">`;
-  // Background
+
+  /* ── DEFS ── */
+  svg+=`<defs>`;
+  // Stand depth gradients (dark at outer edge → lighter near pitch)
+  svg+=`<linearGradient id="gN-${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${isLocked?'#0E0E0E':'#0A0A0A'}"/><stop offset="1" stop-color="${isLocked?'#1A1A1A':'#1E1E1E'}"/></linearGradient>`;
+  svg+=`<linearGradient id="gS-${uid}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${isLocked?'#0E0E0E':'#0A0A0A'}"/><stop offset="1" stop-color="${isLocked?'#1A1A1A':'#1E1E1E'}"/></linearGradient>`;
+  svg+=`<linearGradient id="gW-${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${isLocked?'#0E0E0E':'#0A0A0A'}"/><stop offset="1" stop-color="${isLocked?'#1A1A1A':'#1E1E1E'}"/></linearGradient>`;
+  svg+=`<linearGradient id="gE-${uid}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="${isLocked?'#0E0E0E':'#0A0A0A'}"/><stop offset="1" stop-color="${isLocked?'#1A1A1A':'#1E1E1E'}"/></linearGradient>`;
+  // Front-face gradient (the wall facing the pitch — creates 3D depth)
+  svg+=`<linearGradient id="wf-${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${isLocked?'#161616':'#1C1C1C'}"/><stop offset="1" stop-color="${isLocked?'#0E0E0E':'#111'}"/></linearGradient>`;
+  // Block glow
+  if(!isLocked){svg+=`<filter id="bg-${uid}" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceGraphic" stdDeviation="1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;}
+  // Floodlight glow
+  if(floodOn){svg+=`<radialGradient id="fg-${uid}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="rgba(255,220,80,.35)"/><stop offset="1" stop-color="rgba(255,220,80,0)"/></radialGradient>`;}
+  svg+=`</defs>`;
+
   svg+=`<rect width="320" height="270" fill="none"/>`;
 
-  // Floodlight towers
-  const flPos=[[28,22],[292,22],[28,242],[292,242]];
+  /* ── FLOODLIGHT TOWERS (lattice style) ── */
+  const flPos=[[28,20],[292,20],[28,248],[292,248]];
   flPos.forEach(([fx,fy])=>{
-    svg+=`<rect x="${fx-2}" y="${fy}" width="4" height="40" fill="${isLocked?'#222':'#555'}" rx="1"/>`;
-    svg+=`<rect x="${fx-6}" y="${fy-2}" width="12" height="6" fill="${isLocked?'#222':'#666'}" rx="1"/>`;
-    if(floodOn){
-      svg+=`<circle cx="${fx}" cy="${fy}" r="10" fill="rgba(255,213,90,.15)"/>`;
-      svg+=`<circle cx="${fx}" cy="${fy}" r="5" fill="rgba(255,213,90,.3)"/>`;
-    }
+    // Lattice tower
+    svg+=`<line x1="${fx-1.5}" y1="${fy+6}" x2="${fx-1.5}" y2="${fy+46}" stroke="${isLocked?'#1A1A1A':'#404040'}" stroke-width="1.2"/>`;
+    svg+=`<line x1="${fx+1.5}" y1="${fy+6}" x2="${fx+1.5}" y2="${fy+46}" stroke="${isLocked?'#1A1A1A':'#404040'}" stroke-width="1.2"/>`;
+    if(!isLocked){for(let b=0;b<4;b++){const by=fy+10+b*9;svg+=`<line x1="${fx-1.5}" y1="${by}" x2="${fx+1.5}" y2="${by+7}" stroke="#333" stroke-width=".4"/><line x1="${fx+1.5}" y1="${by}" x2="${fx-1.5}" y2="${by+7}" stroke="#333" stroke-width=".4"/>`;}}
+    // Light head
+    svg+=`<rect x="${fx-7}" y="${fy}" width="14" height="6" fill="${isLocked?'#1A1A1A':'#555'}" rx="1.5"/>`;
+    // Individual bulbs
+    for(let li=0;li<5;li++){svg+=`<circle cx="${fx-5+li*2.5}" cy="${fy+3}" r=".7" fill="${isLocked?'#222':floodOn?'#FFE566':'#444'}"/>`;}
+    if(floodOn){svg+=`<ellipse cx="${fx}" cy="${fy+3}" rx="20" ry="15" fill="url(#fg-${uid})"/>`;}
   });
 
-  // Stand backgrounds
-  // North (top, steep)
-  svg+=`<rect x="48" y="14" width="224" height="52" fill="${isLocked?'#181818':'#1A1A1A'}" rx="3" stroke="${isLocked?'#222':'#333'}" stroke-width="1"/>`;
-  // South (bottom)
-  svg+=`<rect x="48" y="200" width="224" height="48" fill="${isLocked?'#181818':'#1A1A1A'}" rx="3" stroke="${isLocked?'#222':'#333'}" stroke-width="1"/>`;
-  // West (left, main, roofed)
-  svg+=`<rect x="6" y="64" width="42" height="140" fill="${isLocked?'#181818':'#1A1A1A'}" rx="3" stroke="${isLocked?'#222':'#333'}" stroke-width="1"/>`;
-  // Roof on west stand
+  /* ── STAND STRUCTURE ── */
+  const wC=isLocked?'#141414':'#262626';
+  const wS=isLocked?'#1C1C1C':'#333';
+
+  // Outer walls
+  svg+=`<rect x="40" y="6" width="240" height="62" fill="${wC}" rx="4" stroke="${wS}" stroke-width=".5"/>`;
+  svg+=`<rect x="40" y="200" width="240" height="52" fill="${wC}" rx="4" stroke="${wS}" stroke-width=".5"/>`;
+  svg+=`<rect x="2" y="66" width="46" height="136" fill="${wC}" rx="4" stroke="${wS}" stroke-width=".5"/>`;
+  svg+=`<rect x="272" y="66" width="46" height="136" fill="${wC}" rx="4" stroke="${wS}" stroke-width=".5"/>`;
+
+  // Corner infills
+  [[40,66],[274,66],[40,196],[274,196]].forEach(([cx,cy])=>{svg+=`<rect x="${cx}" y="${cy}" width="6" height="6" fill="${wC}" rx="1.5"/>`;});
+
+  // Front faces (3D depth walls facing the pitch)
+  svg+=`<rect x="44" y="62" width="232" height="6" fill="url(#wf-${uid})" rx="1"/>`;
+  svg+=`<rect x="44" y="195" width="232" height="5" fill="url(#wf-${uid})" rx="1"/>`;
+  svg+=`<rect x="44" y="70" width="5" height="128" fill="url(#wf-${uid})" rx="1"/>`;
+  svg+=`<rect x="271" y="70" width="5" height="128" fill="url(#wf-${uid})" rx="1"/>`;
+
+  /* ── STAND TIERS ── */
+  // North (Fondo Norte — 3 steep tiers, the iconic wall)
+  for(let t=0;t<3;t++){
+    const ty=10+t*17;
+    svg+=`<rect x="44" y="${ty}" width="232" height="15" fill="url(#gN-${uid})" rx="1.5"/>`;
+    if(!isLocked){[106,160,214].forEach(ax=>{svg+=`<line x1="${ax}" y1="${ty}" x2="${ax}" y2="${ty+15}" stroke="#1E1E1E" stroke-width=".3"/>`;});}
+    if(t<2) svg+=`<line x1="44" y1="${ty+16}" x2="276" y2="${ty+16}" stroke="${isLocked?'#181818':'#282828'}" stroke-width=".6"/>`;
+  }
+  // South (3 tiers)
+  for(let t=0;t<3;t++){
+    const ty=200+t*15;
+    svg+=`<rect x="44" y="${ty}" width="232" height="13" fill="url(#gS-${uid})" rx="1.5"/>`;
+    if(!isLocked){[106,160,214].forEach(ax=>{svg+=`<line x1="${ax}" y1="${ty}" x2="${ax}" y2="${ty+13}" stroke="#1E1E1E" stroke-width=".3"/>`;});}
+    if(t<2) svg+=`<line x1="44" y1="${ty+14}" x2="276" y2="${ty+14}" stroke="${isLocked?'#181818':'#282828'}" stroke-width=".6"/>`;
+  }
+  // West (3 tiers + roof)
+  for(let t=0;t<3;t++){
+    const tx=6+t*13;
+    svg+=`<rect x="${tx}" y="70" width="11" height="128" fill="url(#gW-${uid})" rx="1.5"/>`;
+    if(!isLocked){[100,134,168].forEach(ay=>{svg+=`<line x1="${tx}" y1="${ay}" x2="${tx+11}" y2="${ay}" stroke="#1E1E1E" stroke-width=".3"/>`;});}
+    if(t<2) svg+=`<line x1="${tx+12}" y1="70" x2="${tx+12}" y2="198" stroke="${isLocked?'#181818':'#282828'}" stroke-width=".6"/>`;
+  }
+  // West stand ROOF
   if(!isLocked){
-    svg+=`<rect x="2" y="60" width="50" height="4" fill="#444" rx="1"/>`;
-    svg+=`<rect x="4" y="56" width="46" height="4" fill="#333" rx="1"/>`;
+    svg+=`<rect x="-1" y="62" width="52" height="5" fill="#383838" rx="1.5"/>`;
+    svg+=`<rect x="0" y="58" width="50" height="4" fill="#2E2E2E" rx="1"/>`;
+    for(let ry=80;ry<194;ry+=26){svg+=`<rect x="46" y="${ry}" width="2" height="8" fill="#333" rx=".5"/>`;}
   }
-  // East (right)
-  svg+=`<rect x="272" y="64" width="42" height="140" fill="${isLocked?'#181818':'#1A1A1A'}" rx="3" stroke="${isLocked?'#222':'#333'}" stroke-width="1"/>`;
+  // East (3 tiers)
+  for(let t=0;t<3;t++){
+    const tx=302-t*13;
+    svg+=`<rect x="${tx}" y="70" width="11" height="128" fill="url(#gE-${uid})" rx="1.5"/>`;
+    if(!isLocked){[100,134,168].forEach(ay=>{svg+=`<line x1="${tx}" y1="${ay}" x2="${tx+11}" y2="${ay}" stroke="#1E1E1E" stroke-width=".3"/>`;});}
+    if(t<2) svg+=`<line x1="${tx-1}" y1="70" x2="${tx-1}" y2="198" stroke="${isLocked?'#181818':'#282828'}" stroke-width=".6"/>`;
+  }
 
-  // Pitch
-  svg+=`<rect x="50" y="68" width="220" height="130" fill="${pitchGreen}" rx="2"/>`;
-  // Pitch stripes
-  for(let i=1;i<10;i++){
-    const sx=50+i*22;
-    svg+=`<line x1="${sx}" y1="68" x2="${sx}" y2="198" stroke="${pitchLine}" stroke-width=".5"/>`;
-  }
-  // Centre circle
-  svg+=`<circle cx="160" cy="133" r="20" fill="none" stroke="${pitchLine}" stroke-width=".8"/>`;
-  svg+=`<circle cx="160" cy="133" r="2" fill="${pitchLine}"/>`;
-  // Centre line
-  svg+=`<line x1="160" y1="68" x2="160" y2="198" stroke="${pitchLine}" stroke-width=".8"/>`;
+  /* ── PITCH ── */
+  const pX=50,pY=68,pW=220,pH=130;
+  const pgD=isLocked?'#152015':'#2A5429';
+  const pgL=isLocked?'#1A261A':'#306330';
+  const pL=isLocked?'#1F2F1F':'rgba(255,255,255,.28)';
+
+  svg+=`<rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${pgD}" rx="1"/>`;
+  // Grass stripes
+  for(let i=0;i<10;i++){if(i%2===1) svg+=`<rect x="${pX+i*22}" y="${pY}" width="22" height="${pH}" fill="${pgL}" opacity=".45"/>`;}
+  // Boundary
+  svg+=`<rect x="${pX+3}" y="${pY+3}" width="${pW-6}" height="${pH-6}" fill="none" stroke="${pL}" stroke-width=".7" rx=".5"/>`;
+  // Centre line & circle
+  svg+=`<line x1="${pX+pW/2}" y1="${pY+3}" x2="${pX+pW/2}" y2="${pY+pH-3}" stroke="${pL}" stroke-width=".7"/>`;
+  svg+=`<circle cx="${pX+pW/2}" cy="${pY+pH/2}" r="17" fill="none" stroke="${pL}" stroke-width=".7"/>`;
+  svg+=`<circle cx="${pX+pW/2}" cy="${pY+pH/2}" r="1.5" fill="${pL}"/>`;
   // Penalty areas
-  svg+=`<rect x="50" y="103" width="30" height="60" fill="none" stroke="${pitchLine}" stroke-width=".8"/>`;
-  svg+=`<rect x="240" y="103" width="30" height="60" fill="none" stroke="${pitchLine}" stroke-width=".8"/>`;
+  svg+=`<rect x="${pX+3}" y="${pY+pH/2-27}" width="30" height="54" fill="none" stroke="${pL}" stroke-width=".7"/>`;
+  svg+=`<rect x="${pX+pW-33}" y="${pY+pH/2-27}" width="30" height="54" fill="none" stroke="${pL}" stroke-width=".7"/>`;
+  // 6-yard boxes
+  svg+=`<rect x="${pX+3}" y="${pY+pH/2-12}" width="12" height="24" fill="none" stroke="${pL}" stroke-width=".5"/>`;
+  svg+=`<rect x="${pX+pW-15}" y="${pY+pH/2-12}" width="12" height="24" fill="none" stroke="${pL}" stroke-width=".5"/>`;
   // Goals
-  svg+=`<rect x="46" y="123" width="4" height="20" fill="none" stroke="${pitchLine}" stroke-width=".8"/>`;
-  svg+=`<rect x="270" y="123" width="4" height="20" fill="none" stroke="${pitchLine}" stroke-width=".8"/>`;
+  svg+=`<rect x="${pX-2}" y="${pY+pH/2-7}" width="4" height="14" fill="none" stroke="${pL}" stroke-width=".7" rx=".5"/>`;
+  svg+=`<rect x="${pX+pW-2}" y="${pY+pH/2-7}" width="4" height="14" fill="none" stroke="${pL}" stroke-width=".7" rx=".5"/>`;
+  // Penalty spots
+  svg+=`<circle cx="${pX+25}" cy="${pY+pH/2}" r="1" fill="${pL}"/>`;
+  svg+=`<circle cx="${pX+pW-25}" cy="${pY+pH/2}" r="1" fill="${pL}"/>`;
+  // Penalty arcs
+  if(!isLocked){
+    svg+=`<path d="M${pX+33} ${pY+pH/2-14} A17 17 0 0 1 ${pX+33} ${pY+pH/2+14}" fill="none" stroke="${pL}" stroke-width=".5"/>`;
+    svg+=`<path d="M${pX+pW-33} ${pY+pH/2-14} A17 17 0 0 0 ${pX+pW-33} ${pY+pH/2+14}" fill="none" stroke="${pL}" stroke-width=".5"/>`;
+  }
+  // Flood light wash
+  if(floodOn){svg+=`<rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="rgba(255,250,210,.035)" rx="1"/>`;}
 
+  /* ── LOCKED ── */
   if(isLocked){
-    // Lock icon
-    svg+=`<text x="160" y="130" text-anchor="middle" font-size="32" fill="#333">🔒</text>`;
-    svg+=`<text x="160" y="155" text-anchor="middle" font-size="11" fill="#444" font-family="'Crimson Pro',serif">Complete ${STADIUMS[STADIUMS.findIndex(s=>s.id===stadiumId)-1]?.stadium||'previous'} first</text>`;
-    svg+=`</svg>`;
-    return svg;
+    svg+=`<rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="rgba(0,0,0,.3)" rx="1"/>`;
+    svg+=`<text x="160" y="126" text-anchor="middle" font-size="26" fill="#333">🔒</text>`;
+    svg+=`<text x="160" y="148" text-anchor="middle" font-size="10" fill="#444" font-family="'Crimson Pro',serif">Complete ${STADIUMS[STADIUMS.findIndex(s=>s.id===stadiumId)-1]?.stadium||'previous'} first</text>`;
+    svg+=`</svg>`;return svg;
   }
 
-  // CONSTRUCTION PHASE
+  /* ══ CONSTRUCTION PHASE ══ */
   if(inConstruction&&!isCompleted){
-    // Foundation grid on pitch (7x5 = 35 blocks)
-    const fCols=7,fRows=5;
-    const fW=28,fH=22,fGap=2;
-    const fStartX=52+(220-fCols*(fW+fGap))/2;
-    const fStartY=70+(130-fRows*(fH+fGap))/2;
-    let blockIdx=0;
+    const fCols=7,fRows=5,fW=26,fH=20,fGap=3;
+    const fSX=pX+(pW-fCols*(fW+fGap))/2;
+    const fSY=pY+(pH-fRows*(fH+fGap))/2;
+    let bi=0;
     for(let r=fRows-1;r>=0;r--){
       for(let col=0;col<fCols;col++){
-        const filled=blockIdx<constructionBlocks;
-        const bx=fStartX+col*(fW+fGap);
-        const by=fStartY+r*(fH+fGap);
-        svg+=`<rect x="${bx}" y="${by}" width="${fW}" height="${fH}" fill="${filled?'#555':'#1A1A1A'}" rx="2" stroke="${filled?'#666':'#222'}" stroke-width=".5" opacity="${filled?.9:.3}"/>`;
-        blockIdx++;
+        const filled=bi<constructionBlocks;
+        const bx=fSX+col*(fW+fGap),by=fSY+r*(fH+fGap);
+        if(filled){
+          svg+=`<rect x="${bx}" y="${by}" width="${fW}" height="${fH}" fill="#484848" rx="2" stroke="#5A5A5A" stroke-width=".5"/>`;
+          svg+=`<line x1="${bx+1}" y1="${by+1}" x2="${bx+fW-1}" y2="${by+1}" stroke="rgba(255,255,255,.07)" stroke-width=".8"/>`;
+          svg+=`<circle cx="${bx+fW*.3}" cy="${by+fH*.5}" r=".8" fill="#666"/>`;
+          svg+=`<circle cx="${bx+fW*.7}" cy="${by+fH*.5}" r=".8" fill="#666"/>`;
+        }else{
+          svg+=`<rect x="${bx}" y="${by}" width="${fW}" height="${fH}" fill="#161616" rx="2" stroke="#222" stroke-width=".3" opacity=".35"/>`;
+        }
+        bi++;
       }
     }
-    // Construction elements at thresholds
+    // Safety barriers (≥3)
     if(constructionBlocks>=3){
-      // Safety barriers
-      svg+=`<line x1="55" y1="195" x2="80" y2="195" stroke="#E8A735" stroke-width="2" stroke-dasharray="4,3"/>`;
-      svg+=`<line x1="240" y1="195" x2="265" y2="195" stroke="#E8A735" stroke-width="2" stroke-dasharray="4,3"/>`;
+      [[pX+5,pY+pH-8],[pX+pW-40,pY+pH-8]].forEach(([bx,by])=>{
+        for(let p=0;p<4;p++){svg+=`<rect x="${bx+p*9}" y="${by}" width="1.5" height="6" fill="#888" rx=".5"/>`;}
+        svg+=`<line x1="${bx}" y1="${by+2}" x2="${bx+28}" y2="${by+2}" stroke="#E8A735" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+        svg+=`<line x1="${bx}" y1="${by+5}" x2="${bx+28}" y2="${by+5}" stroke="#E8A735" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+      });
     }
+    // Excavator (≥8)
     if(constructionBlocks>=8){
-      // Digger (simple)
-      svg+=`<rect x="220" y="170" width="18" height="10" fill="#D4A017" rx="2"/>`;
-      svg+=`<rect x="230" y="162" width="3" height="8" fill="#D4A017"/>`;
-      svg+=`<rect x="233" y="158" width="10" height="3" fill="#8B7500" rx="1"/>`;
-      svg+=`<circle cx="223" cy="182" r="3" fill="#555"/>`;
-      svg+=`<circle cx="235" cy="182" r="3" fill="#555"/>`;
+      const ex=pX+pW-48,ey=pY+14;
+      svg+=`<rect x="${ex}" y="${ey+14}" width="22" height="5" fill="#444" rx="2"/>`;
+      svg+=`<circle cx="${ex+3}" cy="${ey+16.5}" r="2.5" fill="#555" stroke="#444" stroke-width=".5"/>`;
+      svg+=`<circle cx="${ex+19}" cy="${ey+16.5}" r="2.5" fill="#555" stroke="#444" stroke-width=".5"/>`;
+      svg+=`<rect x="${ex+2}" y="${ey+6}" width="16" height="8" fill="#D4A017" rx="2"/>`;
+      svg+=`<rect x="${ex+3}" y="${ey+2}" width="8" height="6" fill="#C49515" rx="1"/>`;
+      svg+=`<rect x="${ex+4}" y="${ey+3}" width="5" height="3" fill="rgba(180,220,255,.3)" rx=".5"/>`;
+      svg+=`<line x1="${ex+14}" y1="${ey+8}" x2="${ex+28}" y2="${ey+2}" stroke="#B8960F" stroke-width="2" stroke-linecap="round"/>`;
+      svg+=`<line x1="${ex+28}" y1="${ey+2}" x2="${ex+34}" y2="${ey+10}" stroke="#B8960F" stroke-width="1.5" stroke-linecap="round"/>`;
+      svg+=`<path d="M${ex+32} ${ey+8} L${ex+36} ${ey+12} L${ex+32} ${ey+14} Z" fill="#999"/>`;
     }
+    // Tower crane (≥15)
     if(constructionBlocks>=15){
-      // Crane
-      svg+=`<line x1="100" y1="72" x2="100" y2="40" stroke="#777" stroke-width="2"/>`;
-      svg+=`<line x1="85" y1="42" x2="130" y2="42" stroke="#777" stroke-width="2"/>`;
-      svg+=`<line x1="130" y1="42" x2="130" y2="55" stroke="#555" stroke-width="1" stroke-dasharray="2,2"/>`;
-      svg+=`<rect x="126" y="55" width="8" height="6" fill="#888"/>`;
+      const cx2=pX+22,craneTop=18;
+      svg+=`<line x1="${cx2-1}" y1="${craneTop+4}" x2="${cx2-1}" y2="${pY}" stroke="#666" stroke-width="1"/>`;
+      svg+=`<line x1="${cx2+1}" y1="${craneTop+4}" x2="${cx2+1}" y2="${pY}" stroke="#666" stroke-width="1"/>`;
+      for(let cb=0;cb<4;cb++){const cby=craneTop+8+cb*11;svg+=`<line x1="${cx2-1}" y1="${cby}" x2="${cx2+1}" y2="${cby+8}" stroke="#555" stroke-width=".3"/><line x1="${cx2+1}" y1="${cby}" x2="${cx2-1}" y2="${cby+8}" stroke="#555" stroke-width=".3"/>`;};
+      svg+=`<line x1="${cx2-6}" y1="${craneTop+2}" x2="${cx2+45}" y2="${craneTop+2}" stroke="#777" stroke-width="1.8"/>`;
+      svg+=`<rect x="${cx2-8}" y="${craneTop}" width="5" height="5" fill="#888" rx=".5"/>`;
+      const trX=cx2+32;
+      svg+=`<rect x="${trX-2}" y="${craneTop}" width="4" height="3" fill="#999" rx=".5"/>`;
+      svg+=`<line x1="${trX}" y1="${craneTop+3}" x2="${trX}" y2="${craneTop+22}" stroke="#666" stroke-width=".5" stroke-dasharray="2,1.5"/>`;
+      svg+=`<rect x="${trX-3}" y="${craneTop+22}" width="6" height="4" fill="#888" rx=".5"/>`;
     }
+    // Scaffolding on stands (≥25)
     if(constructionBlocks>=25){
-      // More scaffolding
-      svg+=`<line x1="55" y1="63" x2="55" y2="30" stroke="#555" stroke-width="1"/>`;
-      svg+=`<line x1="265" y1="63" x2="265" y2="30" stroke="#555" stroke-width="1"/>`;
-      svg+=`<line x1="55" y1="45" x2="75" y2="45" stroke="#555" stroke-width="1"/>`;
-      svg+=`<line x1="245" y1="45" x2="265" y2="45" stroke="#555" stroke-width="1"/>`;
+      for(let sc=0;sc<4;sc++){
+        const scx=56+sc*54;
+        svg+=`<line x1="${scx}" y1="10" x2="${scx}" y2="60" stroke="#555" stroke-width=".5"/>`;
+        svg+=`<line x1="${scx+3}" y1="10" x2="${scx+3}" y2="60" stroke="#555" stroke-width=".5"/>`;
+        for(let sh=0;sh<4;sh++){svg+=`<line x1="${scx}" y1="${14+sh*12}" x2="${scx+3}" y2="${14+sh*12}" stroke="#555" stroke-width=".4"/>`;}
+        svg+=`<line x1="${scx}" y1="14" x2="${scx+3}" y2="38" stroke="#444" stroke-width=".3"/>`;
+        svg+=`<line x1="${scx+3}" y1="14" x2="${scx}" y2="38" stroke="#444" stroke-width=".3"/>`;
+      }
     }
-    // Progress text
     const pct=Math.round(constructionBlocks/BLOCKS_PER_POUND*100);
-    svg+=`<text x="160" y="258" text-anchor="middle" font-size="11" fill="#888" font-family="'Crimson Pro',serif">Foundations: ${constructionBlocks}/${BLOCKS_PER_POUND} blocks (${pct}%)</text>`;
+    svg+=`<text x="160" y="262" text-anchor="middle" font-size="10" fill="#777" font-family="'Crimson Pro',serif" letter-spacing=".5">Foundations: ${constructionBlocks}/${BLOCKS_PER_POUND} blocks (${pct}%)</text>`;
   }
 
-  // STAND FILLING PHASE
+  /* ══ STAND FILLING PHASE ══ */
   if(!inConstruction||isCompleted){
-    // Generate block positions for each stand
+    const bA=c.primary,bB=c.accent||c.secondary,bC=c.secondary;
+
     const standConfigs=[
-      {name:'north',blocks:18,cols:6,rows:3,getPos:(r,c)=>({x:52+c*37,y:55-r*14,w:34,h:12})},
-      {name:'east',blocks:18,cols:6,rows:3,getPos:(r,c)=>({x:275+r*13,y:67+c*23,w:11,h:21})},
-      {name:'south',blocks:17,cols:6,rows:3,getPos:(r,c)=>({x:52+c*37,y:203+r*14,w:34,h:12}),lastRowCols:5},
-      {name:'west',blocks:17,cols:6,rows:3,getPos:(r,c)=>({x:37-r*13,y:67+c*23,w:11,h:21}),lastRowCols:5}
+      {name:'north',blocks:18,cols:6,rows:3,getPos:(r,co)=>({x:48+co*38,y:52-r*17,w:35,h:14})},
+      {name:'east',blocks:18,cols:6,rows:3,getPos:(r,co)=>({x:276+r*14,y:72+co*21,w:11,h:19})},
+      {name:'south',blocks:17,cols:6,rows:3,getPos:(r,co)=>({x:48+co*38,y:202+r*16,w:35,h:13}),lastRowCols:5},
+      {name:'west',blocks:17,cols:6,rows:3,getPos:(r,co)=>({x:36-r*14,y:72+co*21,w:11,h:19}),lastRowCols:5}
     ];
 
-    // Build fill order: row by row across all stands
     const fillOrder=[];
     for(let row=0;row<3;row++){
       for(const sc of standConfigs){
         const cols=row===2&&sc.lastRowCols?sc.lastRowCols:sc.cols;
-        for(let col=0;col<cols;col++){
-          fillOrder.push({...sc.getPos(row,col),stand:sc.name,row,col});
-        }
+        for(let col=0;col<cols;col++){fillOrder.push({...sc.getPos(row,col),stand:sc.name,row,col});}
       }
     }
 
     const filledCount=isCompleted?70:Math.min(70,Math.floor(standBlocks));
     fillOrder.forEach((b,i)=>{
       const filled=i<filledCount;
-      const useColor=filled?(i%3===0?blockFillA:i%3===1?blockFillB:secondaryFill):emptyBlock;
-      const op=filled?'.85':'.2';
-      svg+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${useColor}" rx="1.5" opacity="${op}"/>`;
+      if(filled){
+        const color=i%3===0?bA:i%3===1?bB:bC;
+        svg+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${color}" rx="2" opacity=".88" filter="url(#bg-${uid})"/>`;
+        svg+=`<line x1="${b.x+1}" y1="${b.y+.5}" x2="${b.x+b.w-1}" y2="${b.y+.5}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
+      }else{
+        svg+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#141414" rx="2" opacity=".25" stroke="#222" stroke-width=".3"/>`;
+      }
     });
 
-    // Completed matchday elements
+    /* ── COMPLETED MATCHDAY ── */
     if(isCompleted){
-      // Fan dots on stands
-      for(let i=0;i<30;i++){
-        const sx=55+Math.random()*210;
-        const sy=16+Math.random()*46;
-        svg+=`<circle cx="${sx}" cy="${sy}" r="1.5" fill="${[c.fan1,c.fan2,c.fan3][i%3]}" opacity=".6"/>`;
-      }
-      for(let i=0;i<30;i++){
-        const sx=55+Math.random()*210;
-        const sy=202+Math.random()*42;
-        svg+=`<circle cx="${sx}" cy="${sy}" r="1.5" fill="${[c.fan1,c.fan2,c.fan3][i%3]}" opacity=".6"/>`;
-      }
-      // Flags
-      svg+=`<polygon points="80,18 80,10 92,14" fill="${c.primary}" opacity=".7"/>`;
-      svg+=`<polygon points="200,18 200,10 212,14" fill="${c.secondary}" opacity=".7"/>`;
-      // Team buses at bottom
-      svg+=`<rect x="100" y="254" width="28" height="12" fill="${c.primary}" rx="3"/>`;
-      svg+=`<rect x="100" y="254" width="10" height="12" fill="rgba(255,255,255,.15)" rx="3"/>`;
-      svg+=`<circle cx="106" cy="268" r="2.5" fill="#333"/>`;
-      svg+=`<circle cx="122" cy="268" r="2.5" fill="#333"/>`;
+      const fc=[c.fan1,c.fan2,c.fan3];
+      // Fans — north
+      for(let i=0;i<55;i++){svg+=`<circle cx="${48+Math.random()*228}" cy="${10+Math.random()*52}" r="${.7+Math.random()*.9}" fill="${fc[i%3]}" opacity="${.35+Math.random()*.35}"/>`;}
+      // south
+      for(let i=0;i<40;i++){svg+=`<circle cx="${48+Math.random()*228}" cy="${200+Math.random()*48}" r="${.7+Math.random()*.9}" fill="${fc[i%3]}" opacity="${.35+Math.random()*.35}"/>`;}
+      // west
+      for(let i=0;i<22;i++){svg+=`<circle cx="${6+Math.random()*38}" cy="${70+Math.random()*126}" r="${.6+Math.random()*.7}" fill="${fc[i%3]}" opacity="${.35+Math.random()*.3}"/>`;}
+      // east
+      for(let i=0;i<22;i++){svg+=`<circle cx="${274+Math.random()*38}" cy="${70+Math.random()*126}" r="${.6+Math.random()*.7}" fill="${fc[i%3]}" opacity="${.35+Math.random()*.3}"/>`;}
+
+      // Flags on north stand
+      [[68,12],[138,12],[208,12],[252,12]].forEach(([fpx,fpy],fi)=>{
+        svg+=`<line x1="${fpx}" y1="${fpy}" x2="${fpx}" y2="${fpy+14}" stroke="#888" stroke-width=".7"/>`;
+        svg+=`<polygon points="${fpx},${fpy} ${fpx},${fpy+5} ${fpx+9},${fpy+2.5}" fill="${fi%2===0?c.primary:c.secondary}" opacity=".75"/>`;
+      });
+
+      // Tifo banner
+      svg+=`<rect x="96" y="28" width="128" height="13" fill="${c.primary}" rx="2" opacity=".55"/>`;
+      svg+=`<text x="160" y="37.5" text-anchor="middle" font-size="7" fill="#FFF" font-family="'Crimson Pro',serif" font-weight="600" opacity=".85">${sConfig.name.toUpperCase()}</text>`;
+
+      // Team buses
+      svg+=`<rect x="96" y="258" width="24" height="9" fill="${c.primary}" rx="3"/>`;
+      svg+=`<rect x="96" y="258" width="8" height="9" fill="rgba(255,255,255,.15)" rx="3"/>`;
+      svg+=`<circle cx="101" cy="269" r="2" fill="#333"/>`;
+      svg+=`<circle cx="115" cy="269" r="2" fill="#333"/>`;
       const opp=sConfig.oppColors||{primary:'#555',secondary:'#FFF'};
-      svg+=`<rect x="192" y="254" width="28" height="12" fill="${opp.primary}" rx="3"/>`;
-      svg+=`<rect x="192" y="254" width="10" height="12" fill="rgba(255,255,255,.15)" rx="3"/>`;
-      svg+=`<circle cx="198" cy="268" r="2.5" fill="#333"/>`;
-      svg+=`<circle cx="214" cy="268" r="2.5" fill="#333"/>`;
-      svg+=`<text x="160" y="264" text-anchor="middle" font-size="8" fill="#888" font-family="'Crimson Pro',serif">MATCH DAY</text>`;
+      svg+=`<rect x="200" y="258" width="24" height="9" fill="${opp.primary}" rx="3"/>`;
+      svg+=`<rect x="200" y="258" width="8" height="9" fill="rgba(255,255,255,.15)" rx="3"/>`;
+      svg+=`<circle cx="205" cy="269" r="2" fill="#333"/>`;
+      svg+=`<circle cx="219" cy="269" r="2" fill="#333"/>`;
+      svg+=`<text x="160" y="267" text-anchor="middle" font-size="7" fill="#888" font-family="'Crimson Pro',serif" letter-spacing="1.5">MATCH DAY</text>`;
     }
   }
 
