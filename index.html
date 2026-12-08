@@ -418,13 +418,16 @@ function checkCompletion(){
 
 function getPaceForecast(){
   const now=new Date();
-  const twoWeeksAgo=new Date(now.getTime()-14*86400000);
-  const twoWeeksKey=dateKey(twoWeeksAgo);
-  const recentDeps=data.entries.filter(e=>!e.deleted&&e.type==='deposit'&&e.date>=twoWeeksKey);
-  const totalRecent=recentDeps.reduce((s,e)=>s+e.calories,0);
-  const recentWith=data.entries.filter(e=>!e.deleted&&e.type==='withdrawal'&&e.date>=twoWeeksKey);
-  const totalWithRecent=recentWith.reduce((s,e)=>s+e.calories,0);
-  const netDaily=(totalRecent-totalWithRecent)/14;
+  const allDeps=data.entries.filter(e=>!e.deleted&&e.type==='deposit');
+  const allWith=data.entries.filter(e=>!e.deleted&&e.type==='withdrawal');
+  if(allDeps.length===0)return{dailyRate:0,daysNeeded:Infinity,completionDate:null};
+  const allDates=allDeps.map(e=>e.date).concat(allWith.map(e=>e.date)).sort();
+  const firstDate=allDates[0];
+  const firstMs=new Date(firstDate).getTime();
+  const daysSinceStart=Math.max(1,Math.ceil((now.getTime()-firstMs)/86400000));
+  const totalDep=allDeps.reduce((s,e)=>s+e.calories,0);
+  const totalWith=allWith.reduce((s,e)=>s+e.calories,0);
+  const netDaily=(totalDep-totalWith)/daysSinceStart;
   const p=getStadiumProgress();
   const blocksNeeded=BLOCKS_PER_STADIUM-Math.max(0,p.currentBlocks);
   const calsNeeded=blocksNeeded*CALS_PER_BLOCK;
